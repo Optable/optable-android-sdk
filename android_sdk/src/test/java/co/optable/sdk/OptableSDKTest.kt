@@ -415,6 +415,28 @@ class OptableSDKTest {
     }
 
     @Test
+    fun `passport and visitorId read the stored passport`() {
+        every { Base64.decode(any<String>(), any()) } answers {
+            java.util.Base64.getUrlDecoder().decode(firstArg<String>())
+        }
+
+        every { mockStorage.getPassport() } returns null
+        assertNull(sdk.passport())
+        assertNull(sdk.visitorId())
+
+        val payload = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"id":"visitor-123","exp":1}""".toByteArray())
+        val jwt = "eyJhbGciOiJIUzI1NiJ9.$payload.signature"
+        every { mockStorage.getPassport() } returns jwt
+        assertEquals(jwt, sdk.passport())
+        assertEquals("visitor-123", sdk.visitorId())
+
+        every { mockStorage.getPassport() } returns "not-a-jwt"
+        assertEquals("not-a-jwt", sdk.passport())
+        assertNull(sdk.visitorId())
+    }
+
+    @Test
     fun `witness success should call listener with success`() = runTest(testDispatcher) {
         val listener = mockk<OptableResultListener<Unit>>(relaxed = true)
         val event = "button_click"
