@@ -218,6 +218,59 @@ class OptableIdentifiersTest {
     }
 
     @Test
+    fun `drop identifiers that are empty after normalization`() {
+        val ids = listOf(
+            OptableIdentifier.Email(""),
+            OptableIdentifier.Email("   "),
+            OptableIdentifier.PhoneNumber(" "),
+            OptableIdentifier.PostalCode("   "),
+            OptableIdentifier.IPv4(" "),
+            OptableIdentifier.IPv6(" "),
+            OptableIdentifier.AppleIdfa(" "),
+            OptableIdentifier.GoogleGaid(" "),
+            OptableIdentifier.RokuRida(" "),
+            OptableIdentifier.SamsungTifa(" "),
+            OptableIdentifier.AmazonFireAfai(" "),
+            OptableIdentifier.NetId(" "),
+            OptableIdentifier.ID5(" "),
+            OptableIdentifier.Utiq(" "),
+            OptableIdentifier.OptableVID(" "),
+            OptableIdentifier.Custom(2, ""),
+            OptableIdentifier.Hem(" "),
+            OptableIdentifier.HashedPhoneNumber(""),
+        )
+        val actual = identifiersEncoder.encode(ids)
+        assertEquals(emptyList<String>(), actual)
+    }
+
+    @Test
+    fun `drop all-zero device advertising IDs`() {
+        val zeros = "00000000-0000-0000-0000-000000000000"
+        val ids = listOf(
+            OptableIdentifier.AppleIdfa(zeros),
+            OptableIdentifier.GoogleGaid(zeros),
+            OptableIdentifier.RokuRida(zeros),
+            OptableIdentifier.SamsungTifa(" $zeros "),
+            OptableIdentifier.AmazonFireAfai(zeros.replace("-", "")),
+        )
+        val actual = identifiersEncoder.encode(ids)
+        assertEquals(emptyList<String>(), actual)
+    }
+
+    @Test
+    fun `drop an all-zero device GAID`() {
+        val actual = identifiersEncoder.encode(emptyList(), "00000000-0000-0000-0000-000000000000")
+        assertEquals(emptyList<String>(), actual)
+    }
+
+    @Test
+    fun `keep device advertising IDs that only contain some zeros`() {
+        val id = "00000000-0000-0000-0000-000000000001"
+        val actual = identifiersEncoder.encode(listOf(OptableIdentifier.AppleIdfa(id)))
+        assertEquals(listOf("a:$id"), actual)
+    }
+
+    @Test
     fun `encode raw`() {
         val ids = listOf(
             OptableIdentifier.Raw("raw:alreadyEncoded"),
@@ -260,25 +313,27 @@ class OptableIdentifiersTest {
         val hash = "da146c4d301ce4a9bf01c8384a5b2f8966b3ed853adf1ee08746be5703ebeebf"
         val ids = listOf(
             OptableIdentifier.Raw("e:jane@example.com"),
+            OptableIdentifier.Raw(" E :jane@example.com"),
             OptableIdentifier.Raw("p:+15551234567"),
             OptableIdentifier.Raw("e: ${hash.uppercase()} "),
             OptableIdentifier.Raw("p:$hash"),
+            OptableIdentifier.Raw("E:$hash"),
         )
         val actual = identifiersEncoder.encode(ids)
-        val expected = listOf("e:$hash", "p:$hash")
+        val expected = listOf("e:$hash", "p:$hash", "e:$hash")
         assertEquals(expected, actual)
     }
 
     @Test
-    fun `encode raw with an unknown type as given`() {
+    fun `encode raw with an unknown type as given, with the type trimmed and lowercased`() {
         val ids = listOf(
             OptableIdentifier.Raw("xyz:Some Value"),
             OptableIdentifier.Raw("xyz:a:b"),
             OptableIdentifier.Raw("cookie:abc"),
-            OptableIdentifier.Raw("E:Upper Case Type"),
+            OptableIdentifier.Raw(" XYZ :Upper Case Type"),
         )
         val actual = identifiersEncoder.encode(ids)
-        val expected = listOf("xyz:Some Value", "xyz:a:b", "cookie:abc", "E:Upper Case Type")
+        val expected = listOf("xyz:Some Value", "xyz:a:b", "cookie:abc", "xyz:Upper Case Type")
         assertEquals(expected, actual)
     }
 

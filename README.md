@@ -278,13 +278,20 @@ all whitespace removed and lowercased.
 | `NetId` | `n` | Whitespace removed |
 | `ID5` | `id5` | Whitespace removed |
 | `Utiq` | `utiq` | Normalized |
-| `Custom(key, value)` | `key` | Whitespace removed for key `v`, otherwise trimmed |
+| `OptableVID` | `v` | Whitespace removed |
+| `Custom(index, value)` | `c`, or `c1`..`cN` | Trimmed. `c` when `index` is null or 0 (`Custom(value)` leaves it null), otherwise `c` plus the absolute value of `index` |
 | `Raw(value)` | from `value` | `value` is `type:value`, split on the first `:`. See below |
+
+An identifier whose value is empty once encoded (for example `Email("  ")`) is dropped, not sent with an empty value or
+as the hash of an empty string. So is an all-zero device ID (`AppleIdfa`, `GoogleGaid`, `RokuRida`, `SamsungTifa`,
+`AmazonFireAfai`, or the GAID the SDK adds), such as `00000000-0000-0000-0000-000000000000`: it is the placeholder a
+device reports when the user has opted out of ad tracking, so every opted-out device shares it. An ID with only some
+zeros is sent as usual. A `Raw` with a known type follows the same rules as its typed identifier (see below).
 
 `Email` and `PhoneNumber` always hash their value, so passing an email or phone number that is already hashed to them
 hashes it a second time and it won't match. Use `Hem` and `HashedPhoneNumber` for already-hashed values instead.
 
-`Raw` is for values that are already in `type:value` form. A known type is encoded exactly like its typed identifier
+`Raw` is for values that are already in `type:value` form. The type is trimmed and lowercased, so `E:` is read as `e:`. A known type is encoded exactly like its typed identifier
 above: `e:` and `p:` must already be SHA-256 hashes, like `Hem` and `HashedPhoneNumber`, so a plaintext email or phone
 number is dropped rather than sent; `v:` is an `OptableVID`, and `c:` or `c1:`..`cN:` a `Custom`. A type the SDK
 doesn't know is sent as given. A `Raw` with no `:`, or an empty or whitespace-only type or value, is dropped. The DCN
@@ -808,7 +815,7 @@ If not set, SDK will try to fetch data from SharedPreferences (key `IABGPP_HDR_G
 - `gppSid`  A comma-separated list of up to two sections applicable in a given GPP privacy string. This value is required when gpp is present.
 If not set and `gpp` is read from SharedPreferences key `IABGPP_HDR_GppString`, SDK will also read key `IABGPP_GppSID`, as stated in
 [standard](https://github.com/InteractiveAdvertisingBureau/Global-Privacy-Platform/blob/main/Core/CMP%20API%20Specification.md)
-- `req` Optable privacy regulation override, which can be one of: `gdpr`, `can`, `us`, or `null` and will override all other privacy regulations when present.
+- `reg` Optable privacy regulation override, which can be one of: `gdpr`, `can`, `us`, or `null` and will override all other privacy regulations when present.
 
 You can also pass the consents when creating the SDK, with the `consents` parameter of `OptableConfig`. A
 later call to `setConsents()` replaces them as a whole: a value not set in the new `OptableConsents` is no longer sent,

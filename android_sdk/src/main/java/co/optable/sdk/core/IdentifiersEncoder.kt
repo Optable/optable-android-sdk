@@ -38,7 +38,7 @@ internal class IdentifiersEncoder {
         val result = mutableListOf<String>()
 
         if (googleAdId != null) {
-            result.addIfNotNull(GAID, googleAdId, ::normalize)
+            result.addIfNotNull(GAID, googleAdId, ::normalizeDeviceId)
         }
 
         for (identifier in identifiers) {
@@ -51,17 +51,17 @@ internal class IdentifiersEncoder {
 
     private fun MutableList<String>.addEncoded(identifier: OptableIdentifier, googleAdId: String?) {
         when (identifier) {
-            is OptableIdentifier.Email -> addIfNotNull(EMAIL, identifier.value, ::encrypt)
-            is OptableIdentifier.PhoneNumber -> addIfNotNull(PHONE, identifier.value, ::encrypt)
+            is OptableIdentifier.Email -> addHashed(EMAIL, identifier.value)
+            is OptableIdentifier.PhoneNumber -> addHashed(PHONE, identifier.value)
             is OptableIdentifier.Hem -> addIfValidHash(EMAIL, identifier.value)
             is OptableIdentifier.HashedPhoneNumber -> addIfValidHash(PHONE, identifier.value)
             is OptableIdentifier.PostalCode -> addIfNotNull(POSTAL, identifier.value, ::normalize)
             is OptableIdentifier.IPv4 -> addIfNotNull(IPV4, identifier.value, ::removeWhitespaces)
             is OptableIdentifier.IPv6 -> addIfNotNull(IPV6, identifier.value, ::normalize)
-            is OptableIdentifier.AppleIdfa -> addIfNotNull(IDFA, identifier.value, ::normalize)
-            is OptableIdentifier.RokuRida -> addIfNotNull(RIDA, identifier.value, ::normalize)
-            is OptableIdentifier.SamsungTifa -> addIfNotNull(TIFA, identifier.value, ::normalize)
-            is OptableIdentifier.AmazonFireAfai -> addIfNotNull(AFAI, identifier.value, ::normalize)
+            is OptableIdentifier.AppleIdfa -> addIfNotNull(IDFA, identifier.value, ::normalizeDeviceId)
+            is OptableIdentifier.RokuRida -> addIfNotNull(RIDA, identifier.value, ::normalizeDeviceId)
+            is OptableIdentifier.SamsungTifa -> addIfNotNull(TIFA, identifier.value, ::normalizeDeviceId)
+            is OptableIdentifier.AmazonFireAfai -> addIfNotNull(AFAI, identifier.value, ::normalizeDeviceId)
             is OptableIdentifier.NetId -> addIfNotNull(NETID, identifier.value, ::removeWhitespaces)
             is OptableIdentifier.ID5 -> addIfNotNull(ID5, identifier.value, ::removeWhitespaces)
             is OptableIdentifier.Utiq -> addIfNotNull(UTIQ, identifier.value, ::normalize)
@@ -71,7 +71,7 @@ internal class IdentifiersEncoder {
                 if (normalize(googleAdId ?: "") == normalize(identifier.value)) {
                     return
                 }
-                addIfNotNull(GAID, identifier.value, ::normalize)
+                addIfNotNull(GAID, identifier.value, ::normalizeDeviceId)
             }
 
             is OptableIdentifier.Custom -> {
@@ -81,27 +81,27 @@ internal class IdentifiersEncoder {
             }
 
             is OptableIdentifier.Raw -> {
-                val known = knownIdentifierFromRaw(identifier.value)
+                if (!isWellFormedRaw(identifier.value)) return
+
+                val type = identifier.value.substringBefore(':').trim().lowercase(Locale.ROOT)
+                val value = identifier.value.substringAfter(':')
+                val known = knownIdentifier(type, value)
                 if (known != null) {
                     addEncoded(known, googleAdId)
-                } else if (isWellFormedRaw(identifier.value)) {
-                    add(identifier.value)
+                } else {
+                    add("$type:$value")
                 }
             }
         }
     }
 
     /**
-     * Returns the typed identifier for a "type:value" string with a known type, so that it is encoded exactly like
-     * that type. "e" and "p" map to Hem and HashedPhoneNumber, so a plaintext Email or Phone number is dropped rather
-     * than sent. Custom types are "c" and "c<number>". Returns null for an unknown type, or when the type or value is
-     * empty. Matches the iOS SDK's OptableIdentifier(extendedIdentifier:).
+     * Returns the typed identifier for a known Raw type, so that it is encoded exactly like that type. "e" and "p" map
+     * to Hem and HashedPhoneNumber, so a plaintext Email or Phone number is dropped rather than sent. Custom types are
+     * "c" and "c<number>". Returns null for an unknown type. Matches the iOS SDK's
+     * OptableIdentifier(extendedIdentifier:).
      */
-    private fun knownIdentifierFromRaw(raw: String): OptableIdentifier? {
-        if (!isWellFormedRaw(raw)) return null
-
-        val type = raw.substringBefore(':')
-        val value = raw.substringAfter(':')
+    private fun knownIdentifier(type: String, value: String): OptableIdentifier? {
         return when (type) {
             EMAIL -> OptableIdentifier.Hem(value)
             PHONE -> OptableIdentifier.HashedPhoneNumber(value)
@@ -143,12 +143,30 @@ internal class IdentifiersEncoder {
         return separator > 0 && raw.substring(0, separator).isNotBlank() && raw.substring(separator + 1).isNotBlank()
     }
 
+    /**
+     * Adds the encoded value, skipping it when it is empty after encoding, so "key:" is never sent.
+     */
     private fun MutableList<String>.addIfNotNull(key: String, value: String?, encoder: (String) -> String) {
         if (value == null) return
 
         val encodedValue = encoder(value)
+        if (encodedValue.isEmpty()) return
+
         val result = "$key:$encodedValue"
         this.add(result)
+    }
+
+    /**
+     * Adds the SHA-256 hash of the normalized value, skipping it when the normalized value is empty,
+     * so the hash of an empty string is never sent as if it were an ID.
+     */
+    private fun MutableList<String>.addHashed(key: String, value: String?) {
+        if (value == null) return
+
+        val normalized = normalize(value)
+        if (normalized.isEmpty()) return
+
+        this.add("$key:${encrypt(normalized)}")
     }
 
     /**
@@ -194,10 +212,19 @@ internal class IdentifiersEncoder {
      * Computes SHA-256 hash of the input string.
      */
     private fun encrypt(value: String): String {
-        val normalizedBytes = normalize(value).toByteArray(Charsets.UTF_8)
-        val encryptedBytes = MessageDigest.getInstance("SHA-256").digest(normalizedBytes)
+        val encryptedBytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
         val encryptedValue = encryptedBytes.joinToString("") { "%02x".format(it) }
         return encryptedValue
+    }
+
+    /**
+     * Normalizes a device advertising ID like [normalize], returning an empty string (so it is dropped) for an
+     * all-zero ID such as "00000000-0000-0000-0000-000000000000": the placeholder Android and iOS return when the
+     * user has opted out or tracking isn't authorized, shared by every such device.
+     */
+    private fun normalizeDeviceId(value: String): String {
+        val normalized = normalize(value)
+        return if (normalized.all { it == '0' || it == '-' }) "" else normalized
     }
 
     /**
