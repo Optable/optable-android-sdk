@@ -66,7 +66,7 @@ class NetworkClientTest {
 
         val result = networkClient.identify(emptyList())
 
-        assertTrue(result is NetworkResponse.Error)
+        assertEquals("Request failed with status code 404: Error", (result as NetworkResponse.Error).message)
     }
 
     @Test

@@ -84,7 +84,7 @@ class OptableSDK(
         val id = identifiersEncoder.prefixedIdFromUrl(url)
 
         if (id == null) {
-            listener.onComplete(OptableResult.Error("Can't find `oeid` in url: $url"))
+            listener.onComplete(OptableResult.Error("Can't find `oeid` in url"))
             return
         }
 
