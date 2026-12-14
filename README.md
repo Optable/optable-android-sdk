@@ -11,6 +11,7 @@ application.
     - [Identify API](#identify-api)
     - [Profile API](#profile-api)
     - [Targeting API](#targeting-api)
+    - [Passport and visitor ID](#passport-and-visitor-id)
     - [Witness API](#witness-api)
     - [Integrating GAM](#integrating-google-ad-manager)
     - [Identify from URL](#identify-from-url)
@@ -643,6 +644,18 @@ val config = OptableConfig(
 
 Setting `cacheTtl` to zero or less effectively disables the cache, since the data is then considered
 expired as soon as it is stored.
+
+### Passport and visitor ID
+
+The DCN returns a _passport_ (a signed JWT) that the SDK stores and sends back on every call. It encodes the _visitor
+ID_ the DCN uses to identify the device. Both can be read from the SDK:
+
+```kotlin
+val passport = optable.passport()   // String?, the raw JWT
+val visitorId = optable.visitorId() // String?, the passport's `id` claim
+```
+
+Both return null until a call to the DCN has returned a passport. They are stored per host, tenant and source.
 
 ### Witness API
 

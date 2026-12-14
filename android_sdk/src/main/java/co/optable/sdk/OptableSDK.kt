@@ -4,6 +4,7 @@
  */
 package co.optable.sdk
 
+import android.util.Base64
 import android.util.Log
 import co.optable.sdk.core.*
 import co.optable.sdk.core.network.NetworkClient
@@ -11,6 +12,7 @@ import co.optable.sdk.core.network.NetworkResponse
 import co.optable.sdk.core.network.RequestInterceptor
 import co.optable.sdk.core.network.ResponseInterceptor
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import kotlinx.coroutines.*
 
 
@@ -237,6 +239,28 @@ class OptableSDK(
      */
     fun targetingClearCache() {
         storage.clearTargeting()
+    }
+
+    /**
+     * Returns the passport (a signed JWT) the DCN returned for this device, or null until a call to the DCN has
+     * returned one. It is stored per host, tenant and source.
+     */
+    fun passport(): String? {
+        return storage.getPassport()
+    }
+
+    /**
+     * Returns the visitor ID the DCN uses to identify this device: the `id` claim of the passport, or null until a
+     * call to the DCN has returned a passport.
+     */
+    fun visitorId(): String? {
+        val payload = passport()?.split('.')?.getOrNull(1) ?: return null
+        return try {
+            val json = String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
+            JsonParser.parseString(json).asJsonObject.get("id")?.takeIf { it.isJsonPrimitive }?.asString
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /**
