@@ -280,16 +280,23 @@ all whitespace removed and lowercased.
 | `Utiq` | `utiq` | Normalized |
 | `OptableVID` | `v` | Whitespace removed |
 | `Custom(index, value)` | `c`, or `c1`..`cN` | Trimmed. `c` when `index` is null or 0 (`Custom(value)` leaves it null), otherwise `c` plus the absolute value of `index` |
-| `Raw(value)` | (none) | Sent as-is. `value` must already be `prefix:value` |
+| `Raw(value)` | from `value` | `value` is `type:value`, split on the first `:`. See below |
 
 An identifier whose value is empty once encoded (for example `Email("  ")`) is dropped, not sent with an empty value or
 as the hash of an empty string. So is an all-zero device ID (`AppleIdfa`, `GoogleGaid`, `RokuRida`, `SamsungTifa`,
 `AmazonFireAfai`, or the GAID the SDK adds), such as `00000000-0000-0000-0000-000000000000`: it is the placeholder a
 device reports when the user has opted out of ad tracking, so every opted-out device shares it. An ID with only some
-zeros is sent as usual. `Raw` values are not checked: they are always sent as-is, even when empty or all zeros.
+zeros is sent as usual. A `Raw` with a known type follows the same rules as its typed identifier (see below).
 
 `Email` and `PhoneNumber` always hash their value, so passing an email or phone number that is already hashed to them
 hashes it a second time and it won't match. Use `Hem` and `HashedPhoneNumber` for already-hashed values instead.
+
+`Raw` is for values that are already in `type:value` form. The type is trimmed and lowercased, so `E:` is read as `e:`. A known type is encoded exactly like its typed identifier
+above: `e:` and `p:` must already be SHA-256 hashes, like `Hem` and `HashedPhoneNumber`, so a plaintext email or phone
+number is dropped rather than sent; `v:` is an `OptableVID`, and `c:` or `c1:`..`cN:` a `Custom`. A type the SDK
+doesn't know is sent as given. A `Raw` with no `:`, or an empty or whitespace-only type or value, is dropped. The DCN
+rejects a whole `identify` or `profile` call when one of its identifiers has a type it doesn't recognize, so only use
+types your DCN supports.
 
 #### Kotlin
 
@@ -314,8 +321,8 @@ val ids = listOf(
   OptableIdentifier.OptableVID("vidvalue"),
   OptableIdentifier.Custom("custom"),
   OptableIdentifier.Custom(1, "custom one"),
-  OptableIdentifier.Raw("raw:alreadyEncoded"),
-  OptableIdentifier.Raw("ultra:someRawValue")
+  OptableIdentifier.Raw("c2:alreadyEncoded"),
+  OptableIdentifier.Raw("n:someNetId")
 )
 ```
 
@@ -342,8 +349,8 @@ List<OptableIdentifier> ids = Arrays.asList(
   new OptableIdentifier.OptableVID("vidvalue"),
   new OptableIdentifier.Custom("custom"),
   new OptableIdentifier.Custom(1, "custom one"),
-  new OptableIdentifier.Raw("raw:alreadyEncoded"),
-  new OptableIdentifier.Raw("ultra:someRawValue")
+  new OptableIdentifier.Raw("c2:alreadyEncoded"),
+  new OptableIdentifier.Raw("n:someNetId")
 );
 ```
 
