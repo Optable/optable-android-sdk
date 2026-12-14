@@ -66,6 +66,9 @@ class OptableSDKTest {
         setPrivateField(sdk, "storage", mockStorage)
         setPrivateField(sdk, "useCases", mockUseCases)
         setPrivateField(sdk, "consentsManager", mockConsentsManager)
+        // The real manager reads the GAID on Dispatchers.IO against a timeout on the test's virtual clock, so its
+        // result varies from run to run.
+        injectGoogleAdId(null)
     }
 
     @After
