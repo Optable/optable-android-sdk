@@ -65,7 +65,7 @@ Then add the dependency to the SDK in your app `build.gradle`:
 
 ```groovy
 dependencies {
-    implementation 'com.github.Optable:optable-android-sdk:v1.2.0'
+    implementation 'com.github.Optable:optable-android-sdk:v2.0.0'
 }
 ```
 
@@ -73,11 +73,13 @@ Or, in `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.Optable:optable-android-sdk:v1.2.0")
+    implementation("com.github.Optable:optable-android-sdk:v2.0.0")
 }
 ```
 
-Replace `v1.2.0` with the latest or desired [SDK release](https://github.com/Optable/optable-android-sdk/releases).
+Replace `v2.0.0` with the latest or desired [SDK release](https://github.com/Optable/optable-android-sdk/releases).
+
+Upgrading from 1.x? See [Migrating to 2.0](docs/migrating-to-2.0.md).
 
 ## Using
 
