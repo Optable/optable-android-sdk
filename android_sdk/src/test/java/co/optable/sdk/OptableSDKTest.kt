@@ -144,7 +144,7 @@ class OptableSDKTest {
 
         val slot = slot<OptableResult<Unit>>()
         verify { listener.onComplete(capture(slot)) }
-        assertTrue(slot.captured is OptableResult.Error)
+        assertEquals("Can't find `oeid` in url", (slot.captured as OptableResult.Error).message)
         verify(exactly = 0) { sdkSpy.identify(any(), any()) }
     }
 
