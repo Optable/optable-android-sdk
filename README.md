@@ -17,6 +17,7 @@ application.
 - [Consents](#consents)
 - [Demo Applications](#demo-applications)
     - [Building](#building)
+- [Pull Request Titles](#pull-request-titles)
 
 ## Requirements
 
@@ -882,3 +883,28 @@ Test coverage is measured using the Kotlinx Kover plugin. To generate a report, 
 ```
 
 The HTML report will be available at `./android_sdk/build/reports/kover/htmlDebug/index.html`.
+
+## Pull Request Titles
+
+PR titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) with an optional scope, and a `!` after the type or scope for a breaking change:
+
+```
+type(scope): summary
+```
+
+Examples:
+
+```
+fix: drop empty and all-zero identifiers
+feat: allow setting the HTTP Origin header
+ci: add a tag release workflow that bumps and pushes the release tag
+feat!: restrict Custom identifiers to c / cN and add OptableVID
+```
+
+Types, closed list: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `ci`, `chore`.
+
+- Start the summary lowercase, in the imperative mood (`add`, not `adds` or `added`), with no trailing period.
+- Keep the whole title under 72 characters.
+- The scope is optional. Add it when it helps place the change, in one short lowercase word.
+- For a breaking change, add the `!` and tick "Breaking change" in the PR description.
+- Dependabot PRs keep the title Dependabot gives them.
